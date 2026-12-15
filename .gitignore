@@ -1,0 +1,21 @@
+# API credentials and secrets
+.env
+.env.*
+!.env.example
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Python environments
+.venv/
+venv/
+
+# Testing cache
+.pytest_cache/
+
+# macOS system files
+.DS_Store
+
+# Jupyter Notebook checkpoints
+.ipynb_checkpoints/
