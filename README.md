@@ -327,3 +327,118 @@ Security and validation controls:
 - Protect authentication credentials.
 - Reject invalid data before destination delivery.
 - Maintain traceability throughout the integration.
+
+## 8. Day 2 destination mock
+
+Use synthetic questionnaires only. In the hospital-feedback environment, set
+`DESTINATION_API_KEY` in the server and client environments to the same
+local test secret. Set `DESTINATION_API_URL` in the client environment to
+`http://127.0.0.1:8000/api/feedback`. These modules read process variables
+only. Run from the project root with one worker.
+
+```bash
+python -m uvicorn src.mock_api:create_app --factory --host 127.0.0.1 --port 8000
+```
+
+- `src/mock_api.py` authenticates POST requests using X-API-Key and stores
+  records by source_id in memory. Restarting clears all records. For controlled
+  tests, create_app(temporary_failures=2) returns 503 for the first two
+  valid new submissions. No public request can enable this setting.
+- `src/output_validation.py` checks questionnaire fields, categories, summary
+  and method consistency on both sides. Factual review and transformation
+  provenance belong to the later transformation stage.
+- `src/integration.py` exposes send_feedback(source, record). Supply an independent
+  original questionnaire and a complete output. The client accepts only local
+  HTTP endpoints and retries transport failures and valid 500/503 receipts
+  twice with 0.1 and 0.2 second delays. HTTP 409 remains an unconfirmed
+  delivery even after a timeout. Each JSON receipt contains status and
+  source_id (null for 400 and 401). Only a matching 201 created confirms success.
+- `tests/test_destination.py` uses generated credentials and illustrative
+  output fixtures. Run the suite with `python -m pytest tests/ -q`.
+  Add `--log-cli-level=INFO` to see timestamped client evidence.
+
+On 15 December 2026 the Conda suite passed all 58 tests. In-process HTTP
+tests confirmed creation of FB-001 (201), duplicate rejection (409), invalid
+records (400), authentication failure (401), recovery after two 503 responses
+and failure after three. Losing the first creation response and retrying
+left one stored record. No LLM was called.
+
+A separate loopback Uvicorn run for FB-001 returned 503, then 201 on retry
+and 409 on resubmission. The server held exactly one record.
+
+## 9. Day 2 verification
+
+All four Ironhack Day 2 requirements were met on 15 December 2026.
+
+| Master Guide requirement | Verification |
+| --- | --- |
+| 1. Create the repository and environment setup | Git confirmed a working tree. The hospital-feedback environment ran Python 3.11.13 and pip check found no broken requirements. |
+| 2. Implement source loading and input validation | 38 tests covered UTF-8 loading, strict questionnaire validation, rejection and preservation of source data. |
+| 3. Implement the destination API client or a safe mock | Both the client and FastAPI mock are implemented. 20 tests covered delivery, validation, authentication, duplicates and failure handling. |
+| 4. Test both system connections without the LLM | The verification loaded the local JSON examples and sent FB-001 through the client to the in-process mock. The mock stored one record across three requests. |
+
+### Repository map
+
+| Path | Responsibility |
+| --- | --- |
+| `README.md`, `agents.md`, `contracts.md` | Project guide, development rules and authoritative system contracts |
+| `requirements.txt`, `.env.example`, `.gitignore` | Dependencies, configuration template and local file exclusions |
+| `src/input_validation.py` | Load and validate source questionnaires |
+| `src/output_validation.py` | Check destination records and transformation consistency |
+| `src/integration.py` | Compare the record with its source, deliver it and verify receipts |
+| `src/mock_api.py` | Authenticate requests and store synthetic feedback |
+| `examples/input_valid.json`, `examples/input_invalid.json` | Synthetic source fixtures from the input contract |
+| `tests/test_input_validation.py`, `tests/test_destination.py` | Source and destination tests |
+| `evidence/day2_test_results.txt`, `evidence/day2_api_evidence.json` | Captured test output and sanitized HTTP exchanges |
+
+### Reproduce the checks
+
+Run from the repository root. For a new environment, first run
+`conda create -n hospital-feedback python=3.11.13`. Then run the following.
+
+```bash
+conda activate hospital-feedback
+python -m pip install -r requirements.txt
+python -m pip check
+python -m pytest tests/ -v
+```
+
+The tests supply temporary credentials and use an in-process FastAPI client.
+No running server, private configuration file or LLM key is needed.
+To inspect the two connections separately, run these commands.
+
+```bash
+python -m pytest tests/test_input_validation.py -v
+python -m pytest tests/test_destination.py -v --log-cli-level=INFO
+```
+
+### Evidence and tested failures
+
+The [verbose test transcript](evidence/day2_test_results.txt) records 58 passes
+in 2.46 seconds. The [API capture](evidence/day2_api_evidence.json) records
+a separate in-process run with one simulated failure. Each exchange includes
+the timestamp, method, path, media type, synthetic body, HTTP code and JSON
+receipt. Authentication headers were omitted. The request's `llm` method
+label belongs to a hand-written test fixture. No model generated the content.
+
+| Required failure scenario | Observed behaviour |
+| --- | --- |
+| 1. Missing required input field | The invalid example lacked source_id and failed validation. |
+| 2. Invalid input type | The same example contained a string nursing_care rating. The validator also flagged waiting_time above 5. |
+| 5. Destination API failure | The capture shows 503 followed by 201 on retry. Separate tests verified recovery after two failures and stopping after three. |
+| 6. Duplicate source record | Resubmitting FB-001 returned 409. A separate lost-response test also left exactly one stored record. |
+
+Tests also covered malformed files, invalid dates and ratings, altered source
+data, missing client configuration, HTTP 400 and 401, malformed receipts and
+a mismatched response identifier. Client validation stopped invalid submissions
+before transmission. Direct mock tests exercised server-side rejection.
+
+### Limits of Day 2 verification
+
+Duplicate protection lasts for one mock process. Historical checks before
+transformation are pending. The saved capture uses TestClient, so it does
+not exercise network transport. Section 8 describes the separate loopback run.
+HTTP 500 handling has no dedicated test. Factual review, actual model output,
+failure cases 3 and 4 (invalid LLM JSON and missing LLM fields), and the full
+end-to-end workflow remain pending. The client is currently a Python function.
+The planned integration command is not yet available.

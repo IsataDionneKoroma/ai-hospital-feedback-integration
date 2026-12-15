@@ -100,6 +100,13 @@ The satisfaction_ratings object must contain the following categories:
 - Only non-empty qualitative feedback comments are sent to the LLM.
 - Empty feedback comments must be handled without inventing qualitative information.
 
+#### Source loading and validation decisions
+
+- Each UTF-8 JSON file must contain one questionnaire object. Arrays are rejected.
+- Reject fields outside Sections 1.3 and 1.4 and rating categories outside the six listed above.
+- Reject empty or whitespace-only `source_id` and supplied `department` values. Preserve accepted strings exactly as received.
+- Input validation checks the identifier within one record. Workflow coordination must check `source_id` against processing history before any LLM call or fallback. Destination duplicate protection remains required.
+
 ### 1.6 Example Valid Input
 
 The following synthetic feedback record complies with the input contract.

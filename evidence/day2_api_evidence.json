@@ -1,0 +1,101 @@
+{
+  "mode": "FastAPI TestClient in process, synthetic transformation fixture, no LLM",
+  "source": "examples/input_valid.json",
+  "invalid_input": "Input rejected (source_id=unavailable): Missing source_id; satisfaction_ratings.nursing_care must be an integer; satisfaction_ratings.waiting_time must be between 1 and 5",
+  "exchanges": [
+    {
+      "utc": "2026-12-15T12:41:09.448184+00:00",
+      "method": "POST",
+      "path": "/api/feedback",
+      "content_type": "application/json",
+      "request": {
+        "source_id": "FB-001",
+        "respondent_type": "patient",
+        "submission_date": "2026-12-14",
+        "satisfaction_ratings": {
+          "nursing_care": 5,
+          "medical_care": 4,
+          "communication": 4,
+          "waiting_time": 2,
+          "cleanliness": 5,
+          "overall_satisfaction": 4
+        },
+        "feedback_comment": "The nurses were supportive, but waiting times were too long.",
+        "department": "Surgery",
+        "feedback_context": "after_discharge",
+        "topic": "waiting_time",
+        "sentiment": "mixed",
+        "summary": "Supportive nurses but long waits.",
+        "transformation_method": "llm"
+      },
+      "code": 503,
+      "response": {
+        "status": "unavailable",
+        "source_id": "FB-001"
+      }
+    },
+    {
+      "utc": "2026-12-15T12:41:09.555173+00:00",
+      "method": "POST",
+      "path": "/api/feedback",
+      "content_type": "application/json",
+      "request": {
+        "source_id": "FB-001",
+        "respondent_type": "patient",
+        "submission_date": "2026-12-14",
+        "satisfaction_ratings": {
+          "nursing_care": 5,
+          "medical_care": 4,
+          "communication": 4,
+          "waiting_time": 2,
+          "cleanliness": 5,
+          "overall_satisfaction": 4
+        },
+        "feedback_comment": "The nurses were supportive, but waiting times were too long.",
+        "department": "Surgery",
+        "feedback_context": "after_discharge",
+        "topic": "waiting_time",
+        "sentiment": "mixed",
+        "summary": "Supportive nurses but long waits.",
+        "transformation_method": "llm"
+      },
+      "code": 201,
+      "response": {
+        "status": "created",
+        "source_id": "FB-001"
+      }
+    },
+    {
+      "utc": "2026-12-15T12:41:09.594527+00:00",
+      "method": "POST",
+      "path": "/api/feedback",
+      "content_type": "application/json",
+      "request": {
+        "source_id": "FB-001",
+        "respondent_type": "patient",
+        "submission_date": "2026-12-14",
+        "satisfaction_ratings": {
+          "nursing_care": 5,
+          "medical_care": 4,
+          "communication": 4,
+          "waiting_time": 2,
+          "cleanliness": 5,
+          "overall_satisfaction": 4
+        },
+        "feedback_comment": "The nurses were supportive, but waiting times were too long.",
+        "department": "Surgery",
+        "feedback_context": "after_discharge",
+        "topic": "waiting_time",
+        "sentiment": "mixed",
+        "summary": "Supportive nurses but long waits.",
+        "transformation_method": "llm"
+      },
+      "code": 409,
+      "response": {
+        "status": "duplicate",
+        "source_id": "FB-001"
+      }
+    }
+  ],
+  "stored_count": 1
+}

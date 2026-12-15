@@ -1,0 +1,15 @@
+{
+  "respondent_type": "patient",
+  "submission_date": "2026-12-14",
+  "satisfaction_ratings": {
+    "nursing_care": "excellent",
+    "medical_care": 4,
+    "communication": 4,
+    "waiting_time": 7,
+    "cleanliness": 5,
+    "overall_satisfaction": 4
+  },
+  "feedback_comment": "The nurses were supportive, but waiting times were too long.",
+  "department": "Surgery",
+  "feedback_context": "after_discharge"
+}
