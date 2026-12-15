@@ -1,0 +1,5 @@
+{"utc": "2026-12-15T15:23:19.976234+00:00", "source_id": "FB-001", "event": "input_validated"}
+{"utc": "2026-12-15T15:23:22.459282+00:00", "source_id": "FB-001", "event": "transformation_validated", "method": "llm"}
+{"utc": "2026-12-15T15:23:22.459959+00:00", "source_id": "FB-001", "event": "validated_output", "record": {"source_id": "FB-001", "respondent_type": "patient", "submission_date": "2026-12-14", "satisfaction_ratings": {"nursing_care": 5, "medical_care": 4, "communication": 4, "waiting_time": 2, "cleanliness": 5, "overall_satisfaction": 4}, "feedback_comment": "The nurses were supportive, but waiting times were too long.", "department": "Surgery", "feedback_context": "after_discharge", "topic": "waiting_time", "sentiment": "mixed", "summary": "The nurses were supportive, but waiting times were too long.", "transformation_method": "llm"}}
+{"utc": "2026-12-15T15:23:22.567450+00:00", "source_id": "FB-001", "event": "request", "attempt": 1, "method": "POST", "path": "/api/feedback"}
+{"utc": "2026-12-15T15:23:22.575618+00:00", "source_id": "FB-001", "event": "response", "attempt": 1, "code": 201, "receipt": {"status": "created", "source_id": "FB-001"}}

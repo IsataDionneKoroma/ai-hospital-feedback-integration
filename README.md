@@ -8,7 +8,7 @@
 - Week: 3
 - Project 1: System Contracts and AI Integration
 - Project period: 14–18 December 2026
-- Project status: In development
+- Project status: [Day 3 complete](#12-day-3-verification). Day 4 reliability testing remains.
 
 ## 1. Project Overview
 
@@ -188,7 +188,10 @@ flowchart TD
     B --> C["System A: Synthetic JSON Input"]
     C --> D["Python: Input Validation"]
     D -->|Invalid| E["Reject Record and Log Error"]
-    D -->|Valid| F["Python: Field Selection"]
+    D -->|Valid| H0{"Previously processed source_id?"}
+    H0 -->|Confirmed or duplicate| E
+    H0 -->|New| F["Python: Field Selection"]
+    H0 -->|Pending validated output| M
     F --> G["Preserve Quantitative Data and Metadata"]
     F --> H{"Non-empty Feedback Comment?"}
     H -->|Yes| I["Direct LLM Transformation"]
@@ -215,7 +218,7 @@ flowchart TD
 
 1. Receive synthetic JSON feedback from the source system.
 2. Validate required fields, data types and allowed values.
-3. Reject invalid input before further processing.
+3. Reject invalid input and check workflow history before transformation.
 4. Separate quantitative data and questionnaire metadata from qualitative feedback.
 5. Send only non-empty qualitative feedback to the LLM.
 6. Perform topic classification, sentiment analysis and summarization.
@@ -385,7 +388,12 @@ All four Ironhack Day 2 requirements were met on 15 December 2026.
 | `requirements.txt`, `.env.example`, `.gitignore` | Dependencies, configuration template and local file exclusions |
 | `src/input_validation.py` | Load and validate source questionnaires |
 | `src/output_validation.py` | Check destination records and transformation consistency |
-| `src/integration.py` | Compare the record with its source, deliver it and verify receipts |
+| `src/integration.py` | Coordinate validation, duplicate checks, transformation, delivery and evidence |
+| `src/llm_transform.py`, `tests/test_llm_transform.py` | Qualitative transformation and offline model tests |
+| `tests/test_integration.py` | Offline workflow tests in temporary directories |
+| `evidence/day3_prompt_results.json` | Owner-reported live prompt results |
+| `evidence/workflow.jsonl` | Generated local workflow history and delivery evidence |
+| `examples/llm_response.json`, `examples/output_record.json` | Generated after confirmed model-based delivery |
 | `src/mock_api.py` | Authenticate requests and store synthetic feedback |
 | `examples/input_valid.json`, `examples/input_invalid.json` | Synthetic source fixtures from the input contract |
 | `tests/test_input_validation.py`, `tests/test_destination.py` | Source and destination tests |
@@ -435,10 +443,219 @@ before transmission. Direct mock tests exercised server-side rejection.
 
 ### Limits of Day 2 verification
 
-Duplicate protection lasts for one mock process. Historical checks before
-transformation are pending. The saved capture uses TestClient, so it does
+At the end of Day 2, duplicate protection lasted for one mock process.
+Section 11 documents the subsequent local history check. The saved capture uses TestClient, so it does
 not exercise network transport. Section 8 describes the separate loopback run.
-HTTP 500 handling has no dedicated test. Factual review, actual model output,
-failure cases 3 and 4 (invalid LLM JSON and missing LLM fields), and the full
-end-to-end workflow remain pending. The client is currently a Python function.
-The planned integration command is not yet available.
+HTTP 500 handling has no dedicated test. Sections 10 and 11 cover the
+subsequent model tests and integration command.
+
+## 10. Day 3 qualitative transformation
+
+`src/llm_transform.py` validates the source, handles blank comments in Python
+and sends only the original feedback_comment as JSON in a separate user
+message. The system prompt and strict JSON schema are fixed. The client
+disables retries and response storage. `src/output_validation.py` checks the
+three response fields independently of the provider. Invalid JSON, missing
+fields, refusals and provider failures stop processing. Only a blank source
+comment qualifies for the deterministic fallback.
+
+### Approved prompt decisions
+
+1. Use linguistic emphasis and meaning to choose one primary topic. Preserve
+   secondary observations in the summary. The mixed contract example emphasizes
+   waiting time and also praises nursing support.
+2. Prefer one short sentence. Allow a second when needed to preserve meaning.
+   This is a writing instruction, with no hard sentence count in Python.
+3. Write summaries in English, preserving the comment's meaning.
+4. Use only existing synthetic feedback. The current examples do not cover
+   all topics, exclusively negative or neutral feedback, or embedded instructions.
+   Testing category acceptance does not demonstrate model classification quality.
+
+### Offline checks
+
+Run `python -m pytest tests/ -q` in the hospital-feedback environment.
+On 15 December 2026 the first run had 28 failures and 64 passes due to
+the HTTP test double. After switching to HTTPX MockTransport, 92 passed in
+2.56 seconds with Python 3.11.13 and OpenAI SDK 3.69.1. The 34 cases in
+`tests/test_llm_transform.py` include malformed JSON and missing model fields
+(Ironhack failure cases 3 and 4). Responses are offline fixtures only.
+
+### Optional live prompt checks
+
+Run only when authorized to use the course account. The function reads
+OPENAI_API_KEY from the process environment at runtime. No destination
+configuration is required. The default model is gpt-5.4-mini. If necessary,
+pass an authorized model supporting Chat Completions and strict JSON schema
+using the model keyword argument. From the repository root in zsh, use
+a subshell to limit the lifetime of the hidden key entry.
+
+```zsh
+conda activate hospital-feedback
+(
+  read -rs 'OPENAI_API_KEY?Course API key: ' || exit 1
+  echo
+  export OPENAI_API_KEY
+  python - <<'PY'
+import json
+from src.input_validation import load_input
+from src.llm_transform import transform_feedback
+
+source = load_input("examples/input_valid.json")
+for comment in (source["feedback_comment"], "No comment.", "  Très bien  "):
+    result = transform_feedback(dict(source, feedback_comment=comment))
+    print(json.dumps(result, ensure_ascii=False))
+PY
+)
+```
+
+This makes up to three billable calls and stops on failure. Review the
+results against the original comments. Expect waiting_time and mixed for
+the first, preserving both observations. For the second expect unknown
+for both categories and "Insufficient qualitative information provided."
+For the third expect an unknown topic and positive sentiment. These are
+review targets. Section 11 links the reported results. This command does
+not send records to the destination or check historical duplicates.
+
+## 11. Day 3 workflow and live run instructions
+
+The project owner reported 92 offline passes in 3.67 seconds before Step 4.
+The [three live prompt results](evidence/day3_prompt_results.json) reproduce
+the owner's VS Code Terminal report and factual review. These standalone
+calls did not establish a delivery or seed the workflow history.
+
+### Original run procedure from the project root in two zsh terminals
+
+**FB-001 has already been delivered.** The preserved journal blocks another
+submission before the model call, even after restarting the mock. Keep this
+history intact. To review the completed run, use the files in Section 12.
+The commands below document the original run in a workspace with no prior
+delivery of this identifier.
+
+Use the same local test key for both destination prompts. Keep it separate
+from the OpenAI course key. Input is hidden and scoped to each subshell.
+The commands use process environment variables. No configuration file is read.
+
+**Terminal 1** starts the local single-worker mock.
+
+```zsh
+conda activate hospital-feedback
+(
+  read -rs 'DESTINATION_API_KEY?Local mock key: ' || exit 1
+  echo
+  export DESTINATION_API_KEY
+  python -m uvicorn src.mock_api:create_app --factory --host 127.0.0.1 --port 8000
+)
+```
+
+Wait for Uvicorn to report successful startup. Leave it running.
+
+**Terminal 2** submits the synthetic source. A new non-empty comment makes
+one billable OpenAI request. The model defaults to gpt-5.4-mini.
+
+```zsh
+conda activate hospital-feedback
+(
+  read -rs 'DESTINATION_API_KEY?Same local mock key: ' || exit 1
+  echo
+  read -rs 'OPENAI_API_KEY?Course OpenAI key: ' || exit 1
+  echo
+  export DESTINATION_API_KEY OPENAI_API_KEY
+  export DESTINATION_API_URL=http://127.0.0.1:8000/api/feedback
+  python -m src.integration examples/input_valid.json
+)
+```
+
+Check the printed receipt and the last response in `evidence/workflow.jsonl`.
+Successful delivery requires HTTP 201, status created and source_id FB-001.
+Review the generated summary against the original feedback. Stop the mock
+with Control-C in Terminal 1.
+
+### Evidence and retry behaviour
+
+Each line of the journal contains a UTC timestamp, source identifier when
+available and a processing event. It stores the validated synthetic payload,
+attempts and checked receipts, excluding credentials and raw provider errors.
+The last confirmed model-based run updates both example JSON files. A blank
+comment takes the Python fallback and records the output in the journal only.
+
+Run from a single project root on macOS or Linux. A POSIX file lock serializes
+local runs. A recorded 201 or 409 blocks the identifier before transformation,
+including after mock restarts. A 409 does not confirm delivery. If a validated
+output is pending, rerunning the same source revalidates and reuses that output.
+A changed questionnaire under the same pending ID is rejected. Keep the journal
+intact. Other working copies and direct API submissions do not share this
+history. A crash before a result is recorded may require another model call.
+The mock and journal cannot guarantee exactly-once delivery across crashes.
+
+### Step 4 offline verification
+
+On 15 December 2026, `conda run -n hospital-feedback python -m pytest tests/ -q --tb=short`
+reported **105 passed in 2.79 seconds**, including 13 workflow tests. These
+used temporary directories, a simulated model boundary and the in-process
+FastAPI mock. They covered the CLI, comment-only request, fallback, input and
+output rejection, provider failure, missing configuration, retry recovery,
+duplicate history, and corrupt history. These tests used temporary receipts.
+
+## 12. Day 3 verification
+
+All four Ironhack Day 3 requirements were completed on 15 December 2026.
+The project owner independently reported **105 tests passed in 4.25 seconds**
+in the VS Code Terminal. Section 11 records the earlier offline run separately.
+
+| Official requirement | Verification |
+| --- | --- |
+| 1. Write and test the prompt | The owner ran [PT-13, PT-14 and PT-15](evidence/day3_prompt_results.json) live and reviewed all three classifications and summaries for factual consistency. |
+| 2. Call the LLM with only the required fields | [The transformation](src/llm_transform.py) sends only `feedback_comment` as questionnaire data, separately from system instructions. [Offline request tests](tests/test_llm_transform.py) check the serialized messages. The owner confirmed live execution. |
+| 3. Validate the LLM output against the output contract | [Python validation](src/output_validation.py) enforces the exact three fields, allowed categories and non-blank summary. The journal records successful transformation and output validation. |
+| 4. Complete one end-to-end run | [The workflow journal](evidence/workflow.jsonl) records the validated record, first POST attempt and matching HTTP 201 receipt for FB-001. |
+
+### Verified live delivery
+
+The five journal events span 15:23:19–15:23:22 UTC. The [destination record](examples/output_record.json)
+preserves every field from the [source questionnaire](examples/input_valid.json),
+including the original comment, metadata and all six ratings. Its three
+qualitative fields match the [saved model response](examples/llm_response.json).
+Python assigned `transformation_method` the value `llm`.
+
+| Field | Recorded value |
+| --- | --- |
+| Source identifier | `FB-001` |
+| Topic | `waiting_time` |
+| Sentiment | `mixed` |
+| Summary | The nurses were supportive, but waiting times were too long. |
+| Destination request | `POST /api/feedback`, attempt 1 |
+| Destination response | HTTP 201, `{"status": "created", "source_id": "FB-001"}` |
+
+The standalone PT-13 test used the same input. Its summary includes “the”
+before “waiting times”. Each evidence file retains the wording from its own run.
+
+### Review findings and limitations
+
+The read-only review found no exposed credentials or identifiable patient data
+in the Day 3 changes. The journal includes complete synthetic comments and
+ratings. Only use synthetic records. The journal documents application events
+and does not independently capture the provider request. Request field
+selection was checked in the code and offline tests.
+
+Local history depends on the project directory and a POSIX file lock. The
+mock loses stored records on restart. Journal entries and example exports
+are separate writes, so interruption after a confirmed response can leave
+the examples incomplete. Structural validation cannot determine factual
+accuracy. The three prompt examples cover only a subset of topics and sentiments.
+
+## 13. Recommended Day 4 reliability tests
+
+Use temporary directories and offline provider fixtures. Preserve the live
+journal and example files. These are proposed checks for Day 4.
+
+1. Recheck the six mandatory failure cases through the coordinator. Cover
+   missing input, wrong input type, malformed model JSON, missing model field,
+   destination failure and duplicate ID. Assert which calls were blocked
+   and verify that no failed case records a false success.
+2. Exercise HTTP 500 recovery and exhaustion, timeouts and malformed or
+   mismatched receipts. Verify the three-attempt limit and one transformation.
+3. Submit the same ID concurrently, then simulate a lost acknowledgement,
+   a mock restart and an interrupted example export. Check duplicate handling
+   and distinguish confirmed delivery from incomplete evidence.
+4. Inspect error logs and journal entries for synthetic credential leakage.
+   Check that provider errors never trigger the blank-comment fallback.

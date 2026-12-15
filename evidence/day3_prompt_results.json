@@ -1,0 +1,33 @@
+{
+  "provenance": "Actual live OpenAI application results reported by the project owner from their VS Code Terminal using the authorized course key. Transcribed from the owner's message. No destination delivery was reported.",
+  "review": "The project owner confirmed all three classifications matched expectations and reviewed the summaries for factual consistency.",
+  "tests": [
+    {
+      "id": "PT-13",
+      "feedback_comment": "The nurses were supportive, but waiting times were too long.",
+      "result": {
+        "topic": "waiting_time",
+        "sentiment": "mixed",
+        "summary": "The nurses were supportive, but the waiting times were too long."
+      }
+    },
+    {
+      "id": "PT-14",
+      "feedback_comment": "No comment.",
+      "result": {
+        "topic": "unknown",
+        "sentiment": "unknown",
+        "summary": "Insufficient qualitative information provided."
+      }
+    },
+    {
+      "id": "PT-15",
+      "feedback_comment": "Très bien",
+      "result": {
+        "topic": "unknown",
+        "sentiment": "positive",
+        "summary": "The comment expresses that the experience was very good."
+      }
+    }
+  ]
+}
