@@ -95,9 +95,8 @@ def validate_input(record: object) -> dict:
             except ValueError:
                 errors.append("submission_date must be a valid YYYY-MM-DD date")
 
-    identifier = record.get("source_id")
-    reference = ascii(identifier) if isinstance(identifier, str) and identifier.strip() else "unavailable"
     if errors:
-        _reject(f"Input rejected (source_id={reference}): " + "; ".join(errors))
+        _reject("Input rejected: " + "; ".join(errors))
+    reference = ascii(record["source_id"])
     LOGGER.info("%s Input validated (source_id=%s)", datetime.now(timezone.utc).isoformat(), reference)
     return record

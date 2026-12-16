@@ -172,3 +172,269 @@ def test_no_model_if_destination_unconfigured(workflow, monkeypatch):
         integration.run_workflow(VALID)
     workflow[0].assert_not_called()
     assert events()[-1]["stage"] == "configuration"
+
+
+@pytest.mark.parametrize("scenario,expected,counts", [
+    ("missing_input_field", "INPUT_VALIDATION_FAILED", (0, 0)),
+    ("invalid_input_type", "INPUT_VALIDATION_FAILED", (0, 0)),
+    ("invalid_llm_json", "LLM_INVALID_JSON", (1, 0)),
+    ("missing_llm_field", "LLM_SCHEMA_INVALID", (1, 0)),
+    ("destination_failure", "DESTINATION_RETRY_EXHAUSTED", (1, 3)),
+    ("duplicate_source", "DUPLICATE_SOURCE", (0, 0)),
+])
+def test_mandatory_failure(workflow, monkeypatch, scenario, expected, counts, record_property):
+    """Collect actual sanitized observations for the Day 4 evidence report."""
+    from unittest.mock import MagicMock
+
+    model, state, key = workflow
+    source = dict(json.loads(VALID.read_text()), source_id="DAY4-TEST")
+    result = model.return_value.copy()
+    if scenario == "missing_input_field":
+        del source["feedback_comment"]
+    elif scenario == "invalid_input_type":
+        source["satisfaction_ratings"]["communication"] = True
+    elif scenario == "missing_llm_field":
+        del result["summary"]
+    elif scenario == "destination_failure":
+        state.failures_left = 3
+    path = Path("case.json")
+    path.write_text(json.dumps(source))
+    if scenario == "duplicate_source":
+        integration.run_workflow(path)
+    before = events() if HISTORY.exists() else []
+    existing = len(state.records)
+    monkeypatch.setattr(integration, "transform_feedback", llm_transform.transform_feedback)
+    monkeypatch.setenv("OPENAI_API_KEY", secrets.token_hex(24))
+    sdk = MagicMock()
+    monkeypatch.setattr(llm_transform, "OpenAI", sdk)
+    create = sdk.return_value.__enter__.return_value.chat.completions.create
+    raw = "{" if scenario == "invalid_llm_json" else json.dumps(result)
+    message = Mock(content=raw, refusal=None)
+    create.return_value.choices = [Mock(message=message, finish_reason="stop")]
+    with pytest.raises((ValueError, integration.DestinationError)):
+        integration.run_workflow(path)
+    observed = events()[len(before):]
+    last = observed[-1]
+    attempts = sum(e["event"] == "request" for e in observed)
+    assert (create.call_count, attempts) == counts
+    assert last["event"] == "failed" and last["error_code"] == expected
+    assert len(state.records) == existing
+    assert key not in HISTORY.read_text()
+    responses = [e["code"] for e in observed if e["event"] == "response"]
+    assert 201 not in responses
+    record_property("day4", json.dumps(dict(
+        scenario=scenario, utc=last["utc"], stage=last["stage"],
+        error_code=last["error_code"], reason=last["reason"],
+        simulated_model_calls=create.call_count, destination_attempts=attempts,
+        mock_http_statuses=responses, new_records=len(state.records) - existing,
+    )))
+
+
+@pytest.mark.parametrize("sentiment", ["positive", "negative", "neutral", "mixed", "unknown"])
+def test_review_once_even_on_recovery(workflow, sentiment, caplog):
+    model, state, _ = workflow
+    model.return_value.update(topic="patient_safety", sentiment=sentiment)
+    state.failures_left = 3
+    with pytest.raises(integration.DestinationError):
+        integration.run_workflow(VALID)
+    integration.run_workflow(VALID)
+    flags = [e for e in events() if e["event"] == "urgent_human_review_required"]
+    assert len(flags) == 1 and flags[0]["source_id"] == "FB-001"
+    assert caplog.text.count("urgent_human_review_required") == 1
+    assert state.records["FB-001"] == dict(json.loads(VALID.read_text()),
+                                           **model.return_value, transformation_method="llm")
+    model.assert_called_once()
+
+
+@pytest.mark.parametrize("case", ["normal", "fallback", "invalid"])
+def test_no_review_for_other_or_invalid(workflow, monkeypatch, case):
+    model, _, _ = workflow
+    source = json.loads(VALID.read_text())
+    if case == "fallback":
+        source["feedback_comment"] = ""
+        monkeypatch.setattr(integration, "transform_feedback", llm_transform.transform_feedback)
+    if case == "invalid":
+        model.return_value.update(topic="patient_safety", sentiment="invalid")
+    path = Path("source.json")
+    path.write_text(json.dumps(source))
+    if case == "invalid":
+        with pytest.raises(ValueError):
+            integration.run_workflow(path)
+    else:
+        integration.run_workflow(path)
+    assert not any(e["event"] == "urgent_human_review_required" for e in events())
+
+
+@pytest.mark.parametrize("damage", ["receipt_id", "status", "missing", "code", "record", "partial"])
+def test_history_integrity(workflow, damage):
+    model, _, _ = workflow
+    integration.run_workflow(VALID)
+    rows = events()
+    if damage == "receipt_id":
+        rows[-1]["receipt"]["source_id"] = "another"
+    elif damage == "status":
+        rows[-1]["receipt"]["status"] = "duplicate"
+    elif damage == "missing":
+        del rows[-1]["receipt"]
+    elif damage == "code":
+        rows[-1]["code"] = 200
+    elif damage == "record":
+        rows[2]["record"]["topic"] = "wrong"
+    data = "".join(json.dumps(row) + "\n" for row in rows)
+    if damage == "partial":
+        data += '{"event":'
+    HISTORY.write_text(data)
+    with pytest.raises(integration.HistoryError, match="HISTORY_INVALID"):
+        integration.run_workflow(VALID)
+    model.assert_called_once()
+    assert HISTORY.read_text() == data
+
+
+def test_export_repair_without_redelivery(workflow, monkeypatch):
+    model, state, _ = workflow
+    with monkeypatch.context() as patch:
+        patch.setattr(integration.os, "replace", Mock(side_effect=OSError("private detail")))
+        with pytest.raises(integration.ExportError, match="Delivery confirmed"):
+            integration.run_workflow(VALID)
+    assert events()[-1]["error_code"] == "EVIDENCE_EXPORT_FAILED"
+    assert "private detail" not in HISTORY.read_text()
+    before = HISTORY.read_bytes()
+    monkeypatch.delenv("DESTINATION_API_KEY")
+    integration.run_workflow(VALID, recover_examples=True)
+    assert HISTORY.read_bytes() == before
+    assert json.loads(Path("examples/output_record.json").read_text()) == state.records["FB-001"]
+    assert json.loads(Path("examples/llm_response.json").read_text()) == model.return_value
+    model.assert_called_once()
+
+
+def test_no_repair_from_conflict(workflow):
+    _, state, _ = workflow
+    state.records["FB-001"] = {}
+    with pytest.raises(integration.DestinationError, match="409"):
+        integration.run_workflow(VALID)
+    with pytest.raises(integration.HistoryError):
+        integration.run_workflow(VALID, recover_examples=True)
+    assert not Path("examples/output_record.json").exists()
+
+
+@pytest.mark.parametrize("missing", [True, False])
+def test_lock_unavailable(workflow, monkeypatch, missing):
+    lock = None if missing else Mock(flock=Mock(side_effect=OSError()))
+    monkeypatch.setattr(integration, "fcntl", lock)
+    with pytest.raises(integration.HistoryError, match="LOCK_UNAVAILABLE"):
+        integration.run_workflow(VALID)
+    workflow[0].assert_not_called()
+    assert not events()
+
+
+def test_concurrent_processes(workflow):
+    """Competing processes share only an isolated journal and local call counters."""
+    import os
+    import subprocess
+
+    source = dict(json.loads(VALID.read_text()), source_id="DAY4-RACE")
+    Path("source.json").write_text(json.dumps(source))
+    worker = """
+import json, time, httpx
+from pathlib import Path
+from src import integration
+def transform(source):
+    with open("calls", "a") as log:
+        log.write("model\\n")
+    time.sleep(0.2)
+    return json.loads(Path("fixture.json").read_text())
+def post(self, url, **kwargs):
+    with open("calls", "a") as log:
+        log.write("post\\n")
+    return httpx.Response(201, json={"status":"created","source_id":"DAY4-RACE"})
+integration.transform_feedback = transform
+httpx.Client.post = post
+try:
+    print(integration.run_workflow("source.json")["status"])
+except integration.DestinationError as error:
+    print(error.code)
+"""
+    Path("fixture.json").write_text(json.dumps(workflow[0].return_value))
+    env = {name: os.environ[name] for name in ("DESTINATION_API_KEY", "DESTINATION_API_URL")}
+    env["PYTHONPATH"] = str(ROOT)
+    children = [subprocess.Popen([sys.executable, "-B", "-c", worker], env=env,
+                                 stdout=subprocess.PIPE, text=True) for _ in range(2)]
+    try:
+        results = [child.communicate(timeout=30)[0].strip() for child in children]
+        assert all(child.returncode == 0 for child in children)
+    finally:
+        for child in children:
+            if child.poll() is None:
+                child.kill()
+                child.wait()
+    assert sorted(results) == ["DUPLICATE_SOURCE", "created"]
+    assert Path("calls").read_text().splitlines() == ["model", "post"]
+    assert sum(e["event"] == "response" for e in events()) == 1
+
+
+def test_unvalidated_input_redaction(workflow, caplog):
+    token = secrets.token_hex(24)
+    source = dict(json.loads(VALID.read_text()), source_id=token,
+                  feedback_comment="Synthetic Person " + token, department=False)
+    Path("private-fixture.json").write_text(json.dumps(source))
+    with pytest.raises(InputError) as error:
+        integration.run_workflow("private-fixture.json")
+    assert token not in caplog.text + str(error.value) + HISTORY.read_text()
+    assert events()[-1]["source_id"] is None
+    workflow[0].assert_not_called()
+
+
+def test_provider_error_body_excluded_from_audit(workflow, caplog):
+    model, state, key = workflow
+    model.side_effect = llm_transform.TransformationError(key)
+    with pytest.raises(llm_transform.TransformationError):
+        integration.run_workflow(VALID)
+    assert key not in HISTORY.read_text() + caplog.text
+    assert not state.records
+    assert events()[-1]["error_code"] == "LLM_REQUEST_FAILED"
+
+
+def test_cli_sanitizes_provider_failure(workflow, monkeypatch, capsys):
+    model, _, key = workflow
+    model.side_effect = llm_transform.TransformationError(key)
+    monkeypatch.setattr(sys, "argv", ["integration", str(VALID)])
+    with pytest.raises(SystemExit) as stopped:
+        integration.main()
+    assert stopped.value.code == 1
+    captured = capsys.readouterr()
+    assert key not in captured.err + captured.out
+    assert "LLM_REQUEST_FAILED" in captured.err
+
+
+def test_interrupted_after_post_does_not_claim_success(workflow, monkeypatch):
+    model, state, _ = workflow
+    original = httpx.Client.post
+
+    def interrupted(*args, **kwargs):
+        assert original(*args, **kwargs).status_code == 201
+        raise KeyboardInterrupt
+
+    with monkeypatch.context() as patch:
+        patch.setattr(httpx.Client, "post", interrupted)
+        with pytest.raises(KeyboardInterrupt):
+            integration.run_workflow(VALID)
+    assert events()[-1]["event"] == "request"
+    with pytest.raises(integration.DestinationError, match="409"):
+        integration.run_workflow(VALID)
+    assert len(state.records) == 1
+    model.assert_called_once()
+    assert [e["code"] for e in events() if e["event"] == "response"] == [409]
+    assert not Path("examples/output_record.json").exists()
+
+
+def test_unverified_conflict_is_never_success(workflow, monkeypatch):
+    model, _, _ = workflow
+    monkeypatch.setattr(httpx.Client, "post", lambda *a, **kw: httpx.Response(
+        409, json={"status": "duplicate", "source_id": "wrong"}))
+    with pytest.raises(integration.DestinationError, match="Invalid"):
+        integration.run_workflow(VALID)
+    assert events()[-1]["error_code"] == "DESTINATION_RECEIPT_INVALID"
+    assert not any(e["event"] == "response" for e in events())
+    with pytest.raises(integration.HistoryError):
+        integration.run_workflow(VALID, recover_examples=True)
+    model.assert_called_once()

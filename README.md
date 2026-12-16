@@ -8,7 +8,37 @@
 - Week: 3
 - Project 1: System Contracts and AI Integration
 - Project period: 14–18 December 2026
-- Project status: [Day 3 complete](#12-day-3-verification). Day 4 reliability testing remains.
+- Project status: [Day 4 complete](#14-day-4-results). Final demonstration pending.
+
+## Quick Start
+
+Use the project root. The workflow requires macOS or Linux with POSIX
+`fcntl` locking. Tests ran on macOS. Linux execution remains unverified.
+The workflow stops with `LOCK_UNAVAILABLE` if it cannot acquire a file lock.
+
+For a new environment, run `conda create -n hospital-feedback python=3.11.13`.
+Activate it and install the eight pinned dependencies on first setup.
+
+```bash
+conda activate hospital-feedback
+python -m pip install -r requirements.txt
+python -m pip check
+python -m pytest tests/ -v
+```
+
+The tests run offline with synthetic fixtures and temporary credentials.
+To check the whole workflow without sending live requests, run
+`python -m pytest tests/test_integration.py -v`. See [Section 11](#11-day-3-workflow-and-live-run-instructions)
+for the original two-terminal demonstration and [Section 12](#12-day-3-verification)
+for the verified result. The included journal already records delivery of
+`FB-001`. Running the CLI with that questionnaire, even in a fresh clone,
+should stop before the model call. Preserve the journal and example files.
+
+**Privacy limitation.** Use only reviewed synthetic feedback. Free text can
+contain names and other identifiers. The application does not automatically
+detect or remove them and cannot guarantee anonymity. Nonblank comments go
+to the model during live execution. Validated synthetic outputs, including
+the original comment, are stored locally in the journal and example files.
 
 ## 1. Project Overview
 
@@ -373,31 +403,31 @@ and 409 on resubmission. The server held exactly one record.
 
 All four Ironhack Day 2 requirements were met on 15 December 2026.
 
-| Master Guide requirement | Verification |
-| --- | --- |
-| 1. Create the repository and environment setup | Git confirmed a working tree. The hospital-feedback environment ran Python 3.11.13 and pip check found no broken requirements. |
-| 2. Implement source loading and input validation | 38 tests covered UTF-8 loading, strict questionnaire validation, rejection and preservation of source data. |
-| 3. Implement the destination API client or a safe mock | Both the client and FastAPI mock are implemented. 20 tests covered delivery, validation, authentication, duplicates and failure handling. |
-| 4. Test both system connections without the LLM | The verification loaded the local JSON examples and sent FB-001 through the client to the in-process mock. The mock stored one record across three requests. |
+| Master Guide requirement                               | Verification                                                                                                                                                 |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1. Create the repository and environment setup         | Git confirmed a working tree. The hospital-feedback environment ran Python 3.11.13 and pip check found no broken requirements.                               |
+| 2. Implement source loading and input validation       | 38 tests covered UTF-8 loading, strict questionnaire validation, rejection and preservation of source data.                                                  |
+| 3. Implement the destination API client or a safe mock | Both the client and FastAPI mock are implemented. 20 tests covered delivery, validation, authentication, duplicates and failure handling.                    |
+| 4. Test both system connections without the LLM        | The verification loaded the local JSON examples and sent FB-001 through the client to the in-process mock. The mock stored one record across three requests. |
 
 ### Repository map
 
-| Path | Responsibility |
-| --- | --- |
-| `README.md`, `agents.md`, `contracts.md` | Project guide, development rules and authoritative system contracts |
-| `requirements.txt`, `.env.example`, `.gitignore` | Dependencies, configuration template and local file exclusions |
-| `src/input_validation.py` | Load and validate source questionnaires |
-| `src/output_validation.py` | Check destination records and transformation consistency |
-| `src/integration.py` | Coordinate validation, duplicate checks, transformation, delivery and evidence |
-| `src/llm_transform.py`, `tests/test_llm_transform.py` | Qualitative transformation and offline model tests |
-| `tests/test_integration.py` | Offline workflow tests in temporary directories |
-| `evidence/day3_prompt_results.json` | Owner-reported live prompt results |
-| `evidence/workflow.jsonl` | Generated local workflow history and delivery evidence |
-| `examples/llm_response.json`, `examples/output_record.json` | Generated after confirmed model-based delivery |
-| `src/mock_api.py` | Authenticate requests and store synthetic feedback |
-| `examples/input_valid.json`, `examples/input_invalid.json` | Synthetic source fixtures from the input contract |
-| `tests/test_input_validation.py`, `tests/test_destination.py` | Source and destination tests |
-| `evidence/day2_test_results.txt`, `evidence/day2_api_evidence.json` | Captured test output and sanitized HTTP exchanges |
+| Path                                                                | Responsibility                                                                 |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `README.md`, `agents.md`, `contracts.md`                            | Project guide, development rules and authoritative system contracts            |
+| `requirements.txt`, `.env.example`, `.gitignore`                    | Dependencies, configuration template and local file exclusions                 |
+| `src/input_validation.py`                                           | Load and validate source questionnaires                                        |
+| `src/output_validation.py`                                          | Check destination records and transformation consistency                       |
+| `src/integration.py`                                                | Coordinate validation, duplicate checks, transformation, delivery and evidence |
+| `src/llm_transform.py`, `tests/test_llm_transform.py`               | Qualitative transformation and offline model tests                             |
+| `tests/test_integration.py`                                         | Offline workflow tests in temporary directories                                |
+| `evidence/day3_prompt_results.json`                                 | Owner-reported live prompt results                                             |
+| `evidence/workflow.jsonl`                                           | Generated local workflow history and delivery evidence                         |
+| `examples/llm_response.json`, `examples/output_record.json`         | Generated after confirmed model-based delivery                                 |
+| `src/mock_api.py`                                                   | Authenticate requests and store synthetic feedback                             |
+| `examples/input_valid.json`, `examples/input_invalid.json`          | Synthetic source fixtures from the input contract                              |
+| `tests/test_input_validation.py`, `tests/test_destination.py`       | Source and destination tests                                                   |
+| `evidence/day2_test_results.txt`, `evidence/day2_api_evidence.json` | Captured test output and sanitized HTTP exchanges                              |
 
 ### Reproduce the checks
 
@@ -429,12 +459,12 @@ the timestamp, method, path, media type, synthetic body, HTTP code and JSON
 receipt. Authentication headers were omitted. The request's `llm` method
 label belongs to a hand-written test fixture. No model generated the content.
 
-| Required failure scenario | Observed behaviour |
-| --- | --- |
-| 1. Missing required input field | The invalid example lacked source_id and failed validation. |
-| 2. Invalid input type | The same example contained a string nursing_care rating. The validator also flagged waiting_time above 5. |
-| 5. Destination API failure | The capture shows 503 followed by 201 on retry. Separate tests verified recovery after two failures and stopping after three. |
-| 6. Duplicate source record | Resubmitting FB-001 returned 409. A separate lost-response test also left exactly one stored record. |
+| Required failure scenario       | Observed behaviour                                                                                                            |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| 1. Missing required input field | The invalid example lacked source_id and failed validation.                                                                   |
+| 2. Invalid input type           | The same example contained a string nursing_care rating. The validator also flagged waiting_time above 5.                     |
+| 5. Destination API failure      | The capture shows 503 followed by 201 on retry. Separate tests verified recovery after two failures and stopping after three. |
+| 6. Duplicate source record      | Resubmitting FB-001 returned 409. A separate lost-response test also left exactly one stored record.                          |
 
 Tests also covered malformed files, invalid dates and ratings, altered source
 data, missing client configuration, HTTP 400 and 401, malformed receipts and
@@ -446,7 +476,7 @@ before transmission. Direct mock tests exercised server-side rejection.
 At the end of Day 2, duplicate protection lasted for one mock process.
 Section 11 documents the subsequent local history check. The saved capture uses TestClient, so it does
 not exercise network transport. Section 8 describes the separate loopback run.
-HTTP 500 handling has no dedicated test. Sections 10 and 11 cover the
+Day 4 added HTTP 500 coverage. Sections 10 and 11 cover the
 subsequent model tests and integration command.
 
 ## 10. Day 3 qualitative transformation
@@ -602,12 +632,12 @@ All four Ironhack Day 3 requirements were completed on 15 December 2026.
 The project owner independently reported **105 tests passed in 4.25 seconds**
 in the VS Code Terminal. Section 11 records the earlier offline run separately.
 
-| Official requirement | Verification |
-| --- | --- |
-| 1. Write and test the prompt | The owner ran [PT-13, PT-14 and PT-15](evidence/day3_prompt_results.json) live and reviewed all three classifications and summaries for factual consistency. |
-| 2. Call the LLM with only the required fields | [The transformation](src/llm_transform.py) sends only `feedback_comment` as questionnaire data, separately from system instructions. [Offline request tests](tests/test_llm_transform.py) check the serialized messages. The owner confirmed live execution. |
-| 3. Validate the LLM output against the output contract | [Python validation](src/output_validation.py) enforces the exact three fields, allowed categories and non-blank summary. The journal records successful transformation and output validation. |
-| 4. Complete one end-to-end run | [The workflow journal](evidence/workflow.jsonl) records the validated record, first POST attempt and matching HTTP 201 receipt for FB-001. |
+| Official requirement                                   | Verification                                                                                                                                                                                                                                                 |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1. Write and test the prompt                           | The owner ran [PT-13, PT-14 and PT-15](evidence/day3_prompt_results.json) live and reviewed all three classifications and summaries for factual consistency.                                                                                                 |
+| 2. Call the LLM with only the required fields          | [The transformation](src/llm_transform.py) sends only `feedback_comment` as questionnaire data, separately from system instructions. [Offline request tests](tests/test_llm_transform.py) check the serialized messages. The owner confirmed live execution. |
+| 3. Validate the LLM output against the output contract | [Python validation](src/output_validation.py) enforces the exact three fields, allowed categories and non-blank summary. The journal records successful transformation and output validation.                                                                |
+| 4. Complete one end-to-end run                         | [The workflow journal](evidence/workflow.jsonl) records the validated record, first POST attempt and matching HTTP 201 receipt for FB-001.                                                                                                                   |
 
 ### Verified live delivery
 
@@ -617,14 +647,14 @@ including the original comment, metadata and all six ratings. Its three
 qualitative fields match the [saved model response](examples/llm_response.json).
 Python assigned `transformation_method` the value `llm`.
 
-| Field | Recorded value |
-| --- | --- |
-| Source identifier | `FB-001` |
-| Topic | `waiting_time` |
-| Sentiment | `mixed` |
-| Summary | The nurses were supportive, but waiting times were too long. |
-| Destination request | `POST /api/feedback`, attempt 1 |
-| Destination response | HTTP 201, `{"status": "created", "source_id": "FB-001"}` |
+| Field                | Recorded value                                               |
+| -------------------- | ------------------------------------------------------------ |
+| Source identifier    | `FB-001`                                                     |
+| Topic                | `waiting_time`                                               |
+| Sentiment            | `mixed`                                                      |
+| Summary              | The nurses were supportive, but waiting times were too long. |
+| Destination request  | `POST /api/feedback`, attempt 1                              |
+| Destination response | HTTP 201, `{"status": "created", "source_id": "FB-001"}`     |
 
 The standalone PT-13 test used the same input. Its summary includes “the”
 before “waiting times”. Each evidence file retains the wording from its own run.
@@ -643,10 +673,10 @@ are separate writes, so interruption after a confirmed response can leave
 the examples incomplete. Structural validation cannot determine factual
 accuracy. The three prompt examples cover only a subset of topics and sentiments.
 
-## 13. Recommended Day 4 reliability tests
+## 13. Day 4 reliability test plan
 
 Use temporary directories and offline provider fixtures. Preserve the live
-journal and example files. These are proposed checks for Day 4.
+journal and example files. Section 14 records the observed results.
 
 1. Recheck the six mandatory failure cases through the coordinator. Cover
    missing input, wrong input type, malformed model JSON, missing model field,
@@ -659,3 +689,85 @@ journal and example files. These are proposed checks for Day 4.
    and distinguish confirmed delivery from incomplete evidence.
 4. Inspect error logs and journal entries for synthetic credential leakage.
    Check that provider errors never trigger the blank-comment fallback.
+
+## 14. Day 4 results
+
+On 16 December 2026, the macOS baseline passed 105 tests in 3.87 seconds.
+The project owner separately reported 105 passes in 5.24 seconds. After
+adding 46 cases, the [offline transcript](evidence/day4_test_results.txt)
+records **151 passed in 9.44 seconds** under Python 3.11.13. All eight direct
+pins matched the installed versions. `python -m pip check` found no broken
+requirements. No package was upgraded or added.
+
+### Mandatory failure evidence
+
+[Six observed failure cases](evidence/day4_failure_cases.json) were captured
+from pytest properties in the same run. Each test used a temporary journal,
+a simulated model interface and an in-process destination. Counts cover the
+failing submission only. The duplicate test first established a delivery
+in its own temporary environment.
+
+| Failure | Model calls | POST attempts | Observed error |
+| --- | ---: | ---: | --- |
+| Missing feedback_comment | 0 | 0 | INPUT_VALIDATION_FAILED |
+| Boolean communication rating | 0 | 0 | INPUT_VALIDATION_FAILED |
+| Malformed model JSON | 1 | 0 | LLM_INVALID_JSON |
+| Missing summary | 1 | 0 | LLM_SCHEMA_INVALID |
+| Three HTTP 503 responses | 1 | 3 | DESTINATION_RETRY_EXHAUSTED |
+| Previously processed source_id | 0 | 0 | DUPLICATE_SOURCE |
+
+No failing submission created a new destination record. To inspect just these
+cases, run `python -m pytest tests/test_integration.py -k mandatory_failure -v`.
+Normal test runs do not replace the saved evidence. To inspect fresh measured
+counts, add `-o junit_family=legacy --junitxml=/tmp/hospital-feedback-results.xml`
+and look for each test's `day4` property in that temporary XML report.
+
+### Duplicate protection, failures and recovery
+
+- Two local processes competed for the same synthetic ID. The test observed
+  one simulated transformation, one POST and one duplicate rejection.
+- The workflow validates recorded payloads, request attempts and response
+  associations before proceeding. Malformed or truncated history stops
+  execution with `HISTORY_INVALID`. Preserve it for investigation.
+- Valid 500 and 503 error receipts and transport failures allow up to three
+  attempts. Tests covered recovery, exhaustion, connection and read timeouts,
+  unexpected statuses and invalid receipts. A verified 409 blocks repeat
+  processing without establishing success. An unverified receipt cannot
+  authorize recovery or confirm delivery.
+- After interruption, the same source can reuse a validated pending record.
+  If the mock stored the record before the response was recorded, a 409 on
+  retry leaves the delivery unconfirmed. A person must reconcile that case.
+- Each example file is replaced atomically. If export fails after a verified
+  201, `EVIDENCE_EXPORT_FAILED` distinguishes local export failure from delivery
+  failure. Only for a repair, run `python -m src.integration --recover-examples
+  path/to/original.json` with the matching source. This replaces the two local
+  examples from confirmed model-based history without calling either API.
+  Do not use this on the preserved Day 3 files during testing.
+- Error events include the stage, stable error code and a concise reason.
+  Tests checked synthetic secrets in timeout, provider and malformed response
+  paths, and excluded rejected input identifiers from logs. History and lock
+  errors stop before journal writes.
+
+### Urgent human review
+
+After validation, Python records `urgent_human_review_required` in the journal
+and writes a warning when the topic is `patient_safety`. All five sentiments
+were tested. A resumed delivery reuses the recorded flag. The event adds no
+destination or model fields and sends no alert. A person must review flagged
+feedback. The rule cannot determine clinical risk, verify an incident or
+establish that unflagged feedback is safe.
+
+### Verification boundaries
+
+SHA-256 checks matched for all four existing examples, both Day 2 evidence
+files, the Day 3 prompt results and the live workflow journal. The existing
+FB-001 receipt and output were checked read-only. Day 4 made no live model
+or destination requests.
+
+Prompt-injection fixtures checked message separation and rejection of extra
+fields. Offline tests cannot guarantee live model resistance to manipulation,
+factual accuracy or clinical safety. Human review remains necessary. The
+journal assumes a trusted local filesystem. It cannot detect every edit or
+guarantee exactly-once delivery across independent copies, restarts or crashes.
+The two example files are separate writes. Direct package pins do not lock
+all transitive dependencies. A fresh Linux installation was not tested.

@@ -20,6 +20,10 @@ def _check_qualitative_fields(record):
         raise ValueError("Invalid summary")
 
 
+class InvalidModelJSON(ValueError):
+    """The response cannot be read as one unambiguous JSON document."""
+
+
 def validate_llm_response(content):
     """Parse strict model JSON without accepting duplicate or extra fields."""
     if not isinstance(content, str):
@@ -27,7 +31,7 @@ def validate_llm_response(content):
     try:
         result = json.loads(content, object_pairs_hook=_unique_object)
     except (ValueError, RecursionError):
-        raise ValueError("Invalid model JSON") from None
+        raise InvalidModelJSON("Invalid model JSON") from None
     if not isinstance(result, dict) or set(result) != FIELDS - {"transformation_method"}:
         raise ValueError("Expected exactly topic, sentiment and summary")
     _check_qualitative_fields(result)

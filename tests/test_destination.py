@@ -139,3 +139,60 @@ def test_missing_config(setup, mock, monkeypatch, name):
     with pytest.raises(DestinationError, match=name):
         send_feedback(*setup[:2])
     assert not mock[1]
+
+
+@pytest.mark.parametrize("sequence", [
+    (500, 201), (500, 500, 500), (503, 500, 503),
+    ("connect", 201), ("read", "read", "read"), (400,), (401,), (409,),
+])
+def test_destination_resilience(setup, monkeypatch, sequence, caplog):
+    source, record, key = setup
+    calls, audit = [], []
+    statuses = {201: "created", 400: "invalid", 401: "unauthorized",
+                409: "duplicate", 500: "error", 503: "unavailable"}
+
+    def post(client, url, **kwargs):
+        code = sequence[len(calls)]
+        calls.append(kwargs["content"])
+        if code == "connect":
+            raise httpx.ConnectTimeout(key)
+        if code == "read":
+            raise httpx.ReadTimeout(key)
+        return httpx.Response(code, json={"status": statuses[code],
+                                          "source_id": None if code in (400, 401) else "FB-001"})
+
+    def capture(event, **details):
+        audit.append((event, details))
+
+    monkeypatch.setattr(httpx.Client, "post", post)
+    if sequence[-1] == 201:
+        assert send_feedback(source, record, audit=capture)["status"] == "created"
+    else:
+        with pytest.raises(DestinationError) as error:
+            send_feedback(source, record, audit=capture)
+        assert error.value.code == {400: "DESTINATION_REJECTED", 401: "DESTINATION_AUTH_FAILED",
+                                    409: "DUPLICATE_SOURCE"}.get(sequence[-1], "DESTINATION_RETRY_EXHAUSTED")
+    assert len(calls) == len(sequence) and len(set(calls)) == 1
+    if sequence[0] in ("read", "connect"):
+        assert audit[1][1]["error_code"] == "DESTINATION_TIMEOUT"
+    assert key not in caplog.text and key not in str(audit)
+
+
+@pytest.mark.parametrize("status,body", [
+    (201, {"status": "created", "source_id": "FB-001", "extra": True}),
+    (200, {"status": "created", "source_id": "FB-001"}),
+    (409, {"status": "duplicate", "source_id": "wrong"}),
+    (409, {"status": "created", "source_id": "FB-001"}),
+])
+def test_unverified_receipts(setup, monkeypatch, status, body):
+    calls = []
+
+    def post(*args, **kwargs):
+        calls.append(status)
+        return httpx.Response(status, json=body)
+
+    monkeypatch.setattr(httpx.Client, "post", post)
+    with pytest.raises(DestinationError) as error:
+        send_feedback(*setup[:2])
+    assert error.value.code == "DESTINATION_RECEIPT_INVALID"
+    assert calls == [status]

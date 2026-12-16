@@ -1,0 +1,82 @@
+{
+  "started_utc": "2026-12-16T11:57:19.629798+00:00",
+  "provenance": "Captured from passing pytest cases in the same offline run as day4_test_results.txt. Model responses are simulated. Destination requests use the in-process FastAPI mock. Counts exclude duplicate setup.",
+  "cases": [
+    {
+      "test": "test_mandatory_failure[missing_input_field-INPUT_VALIDATION_FAILED-counts0]",
+      "scenario": "missing_input_field",
+      "utc": "2026-12-16T11:57:24.578165+00:00",
+      "stage": "input",
+      "error_code": "INPUT_VALIDATION_FAILED",
+      "reason": "Input rejected: Missing feedback_comment",
+      "simulated_model_calls": 0,
+      "destination_attempts": 0,
+      "mock_http_statuses": [],
+      "new_records": 0
+    },
+    {
+      "test": "test_mandatory_failure[invalid_input_type-INPUT_VALIDATION_FAILED-counts1]",
+      "scenario": "invalid_input_type",
+      "utc": "2026-12-16T11:57:24.588280+00:00",
+      "stage": "input",
+      "error_code": "INPUT_VALIDATION_FAILED",
+      "reason": "Input rejected: satisfaction_ratings.communication must be an integer",
+      "simulated_model_calls": 0,
+      "destination_attempts": 0,
+      "mock_http_statuses": [],
+      "new_records": 0
+    },
+    {
+      "test": "test_mandatory_failure[invalid_llm_json-LLM_INVALID_JSON-counts2]",
+      "scenario": "invalid_llm_json",
+      "utc": "2026-12-16T11:57:24.597445+00:00",
+      "stage": "transformation",
+      "error_code": "LLM_INVALID_JSON",
+      "reason": "The model response is not valid JSON.",
+      "simulated_model_calls": 1,
+      "destination_attempts": 0,
+      "mock_http_statuses": [],
+      "new_records": 0
+    },
+    {
+      "test": "test_mandatory_failure[missing_llm_field-LLM_SCHEMA_INVALID-counts3]",
+      "scenario": "missing_llm_field",
+      "utc": "2026-12-16T11:57:24.609010+00:00",
+      "stage": "transformation",
+      "error_code": "LLM_SCHEMA_INVALID",
+      "reason": "Expected only a valid topic, sentiment and nonblank summary.",
+      "simulated_model_calls": 1,
+      "destination_attempts": 0,
+      "mock_http_statuses": [],
+      "new_records": 0
+    },
+    {
+      "test": "test_mandatory_failure[destination_failure-DESTINATION_RETRY_EXHAUSTED-counts4]",
+      "scenario": "destination_failure",
+      "utc": "2026-12-16T11:57:24.969737+00:00",
+      "stage": "delivery",
+      "error_code": "DESTINATION_RETRY_EXHAUSTED",
+      "reason": "Delivery unconfirmed after 3 attempts",
+      "simulated_model_calls": 1,
+      "destination_attempts": 3,
+      "mock_http_statuses": [
+        503,
+        503,
+        503
+      ],
+      "new_records": 0
+    },
+    {
+      "test": "test_mandatory_failure[duplicate_source-DUPLICATE_SOURCE-counts5]",
+      "scenario": "duplicate_source",
+      "utc": "2026-12-16T11:57:25.026613+00:00",
+      "stage": "history",
+      "error_code": "DUPLICATE_SOURCE",
+      "reason": "Duplicate source_id blocked before transformation",
+      "simulated_model_calls": 0,
+      "destination_attempts": 0,
+      "mock_http_statuses": [],
+      "new_records": 0
+    }
+  ]
+}

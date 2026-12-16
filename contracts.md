@@ -654,6 +654,13 @@ The integration must prevent invalid or unauthorized transformations from reachi
 
 ### 3.7 Evidence and Source Traceability
 
+After output validation, Python records an `urgent_human_review_required`
+journal event and warning for the validated topic `patient_safety`, regardless
+of sentiment. The event supports human quality review only. It neither
+confirms an incident nor determines clinical urgency or treatment. Absence
+of a flag does not establish safety. This event belongs only to logging
+and evidence. The input, model response and destination schemas are unchanged.
+
 Every successfully processed output record must be traceable to its original source questionnaire.
 
 The source_id serves as the unique identifier linking the source record, transformation process and destination record.
