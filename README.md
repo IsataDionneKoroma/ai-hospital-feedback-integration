@@ -8,7 +8,7 @@
 - Week: 3
 - Project 1: System Contracts and AI Integration
 - Project period: 14–18 December 2026
-- Project status: [Day 4 complete](#14-day-4-results). Final demonstration pending.
+- Project status: [Day 5 verification and rehearsal complete](#15-day-5-verification-and-rehearsal). Final demonstration pending.
 
 ## Quick Start
 
@@ -707,14 +707,14 @@ a simulated model interface and an in-process destination. Counts cover the
 failing submission only. The duplicate test first established a delivery
 in its own temporary environment.
 
-| Failure | Model calls | POST attempts | Observed error |
-| --- | ---: | ---: | --- |
-| Missing feedback_comment | 0 | 0 | INPUT_VALIDATION_FAILED |
-| Boolean communication rating | 0 | 0 | INPUT_VALIDATION_FAILED |
-| Malformed model JSON | 1 | 0 | LLM_INVALID_JSON |
-| Missing summary | 1 | 0 | LLM_SCHEMA_INVALID |
-| Three HTTP 503 responses | 1 | 3 | DESTINATION_RETRY_EXHAUSTED |
-| Previously processed source_id | 0 | 0 | DUPLICATE_SOURCE |
+| Failure                        | Model calls | POST attempts | Observed error              |
+| ------------------------------ | ----------: | ------------: | --------------------------- |
+| Missing feedback_comment       |           0 |             0 | INPUT_VALIDATION_FAILED     |
+| Boolean communication rating   |           0 |             0 | INPUT_VALIDATION_FAILED     |
+| Malformed model JSON           |           1 |             0 | LLM_INVALID_JSON            |
+| Missing summary                |           1 |             0 | LLM_SCHEMA_INVALID          |
+| Three HTTP 503 responses       |           1 |             3 | DESTINATION_RETRY_EXHAUSTED |
+| Previously processed source_id |           0 |             0 | DUPLICATE_SOURCE            |
 
 No failing submission created a new destination record. To inspect just these
 cases, run `python -m pytest tests/test_integration.py -k mandatory_failure -v`.
@@ -740,7 +740,7 @@ and look for each test's `day4` property in that temporary XML report.
 - Each example file is replaced atomically. If export fails after a verified
   201, `EVIDENCE_EXPORT_FAILED` distinguishes local export failure from delivery
   failure. Only for a repair, run `python -m src.integration --recover-examples
-  path/to/original.json` with the matching source. This replaces the two local
+path/to/original.json` with the matching source. This replaces the two local
   examples from confirmed model-based history without calling either API.
   Do not use this on the preserved Day 3 files during testing.
 - Error events include the stage, stable error code and a concise reason.
@@ -779,15 +779,15 @@ all transitive dependencies. A fresh Linux installation was not tested.
 On 16 December 2026, the application was verified in an independent
 Conda environment using the committed Day 4 project.
 
-| Verification item | Result |
-|---|---|
-| Verified commit | a9bc768 |
-| Conda environment | hospital-feedback-verify |
-| Python version | 3.11.13 |
-| Automated tests | 151 passed |
-| Execution duration | 10.54 seconds |
-| Dependency consistency | Passed |
-| Additional manual dependency installations | None |
+| Verification item                          | Result                   |
+| ------------------------------------------ | ------------------------ |
+| Verified commit                            | a9bc768                  |
+| Conda environment                          | hospital-feedback-verify |
+| Python version                             | 3.11.13                  |
+| Automated tests                            | 151 passed               |
+| Execution duration                         | 10.54 seconds            |
+| Dependency consistency                     | Passed                   |
+| Additional manual dependency installations | None                     |
 
 The verification used a fresh local checkout and an independently
 created environment. The automated tests were executed offline.
@@ -827,19 +827,19 @@ No real patient data was used.
 
 ## 16. Final Submission Evidence
 
-| Mandatory deliverable | Repository location |
-|---|---|
-| Working integration | [src/](src/) |
-| Complete README | [README.md](README.md) |
-| Agent development instructions | [agents.md](agents.md) |
-| Input, LLM and output contracts | [contracts.md](contracts.md) |
-| Valid input example | [input_valid.json](examples/input_valid.json) |
-| Invalid input example | [input_invalid.json](examples/input_invalid.json) |
-| Generated LLM result | [llm_response.json](examples/llm_response.json) |
-| Destination-system result | [output_record.json](examples/output_record.json), [workflow.jsonl](evidence/workflow.jsonl) |
-| Failure-case evidence | [day4_failure_cases.json](evidence/day4_failure_cases.json), [day5_rehearsal.jsonl](evidence/day5_rehearsal.jsonl) |
-| Dependency information | [requirements.txt](requirements.txt) |
-| Environment variable names without secrets | [.env.example](.env.example) |
+| Mandatory deliverable                      | Repository location                                                                                                |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| Working integration                        | [src/](src/)                                                                                                       |
+| Complete README                            | [README.md](README.md)                                                                                             |
+| Agent development instructions             | [agents.md](agents.md)                                                                                             |
+| Input, LLM and output contracts            | [contracts.md](contracts.md)                                                                                       |
+| Valid input example                        | [input_valid.json](examples/input_valid.json)                                                                      |
+| Invalid input example                      | [input_invalid.json](examples/input_invalid.json)                                                                  |
+| Generated LLM result                       | [llm_response.json](examples/llm_response.json)                                                                    |
+| Destination-system result                  | [output_record.json](examples/output_record.json), [workflow.jsonl](evidence/workflow.jsonl)                       |
+| Failure-case evidence                      | [day4_failure_cases.json](evidence/day4_failure_cases.json), [day5_rehearsal.jsonl](evidence/day5_rehearsal.jsonl) |
+| Dependency information                     | [requirements.txt](requirements.txt)                                                                               |
+| Environment variable names without secrets | [.env.example](.env.example)                                                                                       |
 
 Additional Day 5 evidence:
 
