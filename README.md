@@ -771,3 +771,78 @@ journal assumes a trusted local filesystem. It cannot detect every edit or
 guarantee exactly-once delivery across independent copies, restarts or crashes.
 The two example files are separate writes. Direct package pins do not lock
 all transitive dependencies. A fresh Linux installation was not tested.
+
+## 15. Day 5 Verification and Rehearsal
+
+### Clean-environment verification
+
+On 16 December 2026, the application was verified in an independent
+Conda environment using the committed Day 4 project.
+
+| Verification item | Result |
+|---|---|
+| Verified commit | a9bc768 |
+| Conda environment | hospital-feedback-verify |
+| Python version | 3.11.13 |
+| Automated tests | 151 passed |
+| Execution duration | 10.54 seconds |
+| Dependency consistency | Passed |
+| Additional manual dependency installations | None |
+
+The verification used a fresh local checkout and an independently
+created environment. The automated tests were executed offline.
+Other operating systems were not independently verified.
+
+See [Day 5 clean-environment verification report](evidence/day5_clean_environment.md).
+
+### Technical rehearsal and recovery
+
+An isolated technical rehearsal was performed using synthetic
+questionnaire FB-DEMO-001.
+
+Input validation, live OpenAI transformation and output validation
+completed successfully. The initial destination submission returned
+HTTP 401 Unauthorized. A subsequent execution rejected invalid local
+destination configuration.
+
+After correcting destination authentication, the integration recovered
+its previously validated output, revalidated the record and delivered
+it successfully to the simulated destination with HTTP 201 Created.
+
+The journal records one validated transformation event and one
+previous-output recovery event. The successful recovery did not require
+another LLM transformation.
+
+A separate invalid-input demonstration identified three validation
+errors and prevented further processing.
+
+The complete rehearsal history, including failures and successful
+recovery, has been preserved.
+
+- [Day 5 rehearsal journal](evidence/day5_rehearsal.jsonl)
+- [Synthetic rehearsal questionnaire](evidence/day5_rehearsal_input.json)
+
+The mock destination is not a production hospital information system.
+No real patient data was used.
+
+## 16. Final Submission Evidence
+
+| Mandatory deliverable | Repository location |
+|---|---|
+| Working integration | [src/](src/) |
+| Complete README | [README.md](README.md) |
+| Agent development instructions | [agents.md](agents.md) |
+| Input, LLM and output contracts | [contracts.md](contracts.md) |
+| Valid input example | [input_valid.json](examples/input_valid.json) |
+| Invalid input example | [input_invalid.json](examples/input_invalid.json) |
+| Generated LLM result | [llm_response.json](examples/llm_response.json) |
+| Destination-system result | [output_record.json](examples/output_record.json), [workflow.jsonl](evidence/workflow.jsonl) |
+| Failure-case evidence | [day4_failure_cases.json](evidence/day4_failure_cases.json), [day5_rehearsal.jsonl](evidence/day5_rehearsal.jsonl) |
+| Dependency information | [requirements.txt](requirements.txt) |
+| Environment variable names without secrets | [.env.example](.env.example) |
+
+Additional Day 5 evidence:
+
+- [Clean-environment verification](evidence/day5_clean_environment.md)
+- [Technical rehearsal journal](evidence/day5_rehearsal.jsonl)
+- [Actual synthetic rehearsal input](evidence/day5_rehearsal_input.json)
